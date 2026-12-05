@@ -16,7 +16,7 @@ Options:
   --csv            Also save a CSV of every file's result.
   --no-clipboard   Don't copy the report summary to the clipboard.
   --update         Check GitHub for a newer version now and install it.
-  --no-update-check  Skip the daily update check.
+  --no-update-check  Skip the update check for this run.
   --reports DIR    Where to save reports (default: ~/mhlcheck-reports).
 
 Exit code: 0 = everything matches, 1 = problems found, 2 = usage error.

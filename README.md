@@ -11,7 +11,7 @@ curl -L -o ~/mhlcheck.py https://raw.githubusercontent.com/luxdataservices/mhlsc
 echo 'alias mhlcheck="~/ascmhl-env/bin/python ~/mhlcheck.py"' >> ~/.zshrc && source ~/.zshrc
 ```
 
-**Updates:** once a day, `mhlcheck` checks GitHub when it starts (taking 2 seconds at most) and asks before installing a newer version. A download is only installed if it's a valid script. Run `mhlcheck --update` to check right away, or add `--no-update-check` to skip it.
+**Updates:** there's no background updater. When you run `mhlcheck`, it checks GitHub for a newer version (taking 2 seconds at most) and asks before installing it. To avoid slowing down repeated runs, it skips the check if it already checked in the last 24 hours. A download is only installed if it's a valid script. Run `mhlcheck --update` to check right away, or add `--no-update-check` to skip it.
 
 ## Use
 
