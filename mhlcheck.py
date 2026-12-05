@@ -56,7 +56,7 @@ PROBLEMS = {MISMATCH, MISSING, READ_ERROR, SIZE_DIFF}
 class C4Hasher:
     # C4 ID (SMPTE ST 2114) encoding, adapted from the ASC MHL reference
     # implementation (https://github.com/ascmitc/mhl), Copyright (c) 2020 ASC,
-    # MIT License. See LICENSE for the full notice.
+    # MIT License. See THIRD_PARTY_NOTICES.md.
     charset = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
     def __init__(self):
