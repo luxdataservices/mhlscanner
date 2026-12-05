@@ -41,7 +41,7 @@ try:
 except ImportError:
     sys.exit("xxhash not found. Run with the venv's python:  ~/ascmhl-env/bin/python mhlcheck.py ...")
 
-VERSION = "2.1"
+VERSION = "2.2"
 CHUNK = 16 * 1024 * 1024
 IGNORE_NAMES = {".DS_Store", "ascmhl", "Thumbs.db"}
 FILE_ALGOS = ["xxh64", "xxh128", "xxh3", "md5", "sha1", "c4"]  # preference order
@@ -275,21 +275,24 @@ class Progress:
         w = 20
         bar = "#" * int(pct * w) + "-" * (w - int(pct * w))
         rows, etas = [], []
+        lw = min(max(len(c.label) for c in self.copies), 24)
         for c in self.copies:
             rem = c.total - c.done
             sp = c.done / elapsed
             e = 0 if rem <= 0 else (rem / sp if sp > 0 else None)
             etas.append(e)
-            cp = c.done / c.total * 100 if c.total else 100
-            rows.append(f"  {c.label[:24]:<24} {cp:5.1f}%  {fmt_bytes(c.done)} of {fmt_bytes(c.total)}  "
-                        f"{fmt_bytes(sp)}/s  ETA {fmt_time(e)}")
+            cf = c.done / c.total if c.total else 1
+            cbar = "#" * int(cf * 16) + "-" * (16 - int(cf * 16))
+            files = f"  file {c.index}/{c.count}" if c.count > 1 else ""
+            rows.append(f"{c.label[:24]:<{lw}}  [{cbar}] {cf * 100:5.1f}%  {fmt_bytes(sp)}/s  "
+                        f"ETA {fmt_time(e)}  {fmt_bytes(c.done)} of {fmt_bytes(c.total)}{files}")
         # overall ETA is set by the slowest copy
         eta = None if any(e is None for e in etas) else max(etas)
         if len(self.copies) == 1:
             c = self.copies[0]
             return [f"[{bar}] {pct * 100:5.1f}%  {fmt_bytes(done)} of {fmt_bytes(self.total)}  "
                     f"{fmt_bytes(done / elapsed)}/s  ETA {fmt_time(eta)}  file {c.index}/{c.count}"]
-        return [f"[{bar}] {pct * 100:5.1f}%  ETA {fmt_time(eta)} (slowest copy)"] + rows
+        return rows + [f"{'All copies':<{lw}}  {pct * 100:5.1f}% done, finished in about {fmt_time(eta)} (slowest copy)"]
 
     def _erase(self):
         # move back to the first progress line and clear everything below it
