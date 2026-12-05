@@ -41,7 +41,7 @@ try:
 except ImportError:
     sys.exit("xxhash not found. Run with the venv's python:  ~/ascmhl-env/bin/python mhlcheck.py ...")
 
-VERSION = "2.0"
+VERSION = "2.1"
 CHUNK = 16 * 1024 * 1024
 IGNORE_NAMES = {".DS_Store", "ascmhl", "Thumbs.db"}
 FILE_ALGOS = ["xxh64", "xxh128", "xxh3", "md5", "sha1", "c4"]  # preference order
@@ -263,39 +263,59 @@ class Progress:
         self.start = time.time()
         self.lock = threading.Lock()
         self.stop = threading.Event()
+        self._drawn = 0
 
     def done(self):
         return sum(c.done for c in self.copies)
 
-    def line(self):
+    def lines(self):
         elapsed = max(time.time() - self.start, 1e-6)
         done = self.done()
-        speed = done / elapsed
-        eta = (self.total - done) / speed if speed > 0 else None
         pct = done / self.total if self.total else 1
-        w = 24
-        bar = "█" * int(pct * w) + "░" * (w - int(pct * w))
-        head = f"[{bar}] {pct * 100:5.1f}%  {fmt_bytes(done)}/{fmt_bytes(self.total)}  {fmt_bytes(speed)}/s  ETA {fmt_time(eta)}"
+        w = 20
+        bar = "#" * int(pct * w) + "-" * (w - int(pct * w))
+        rows, etas = [], []
+        for c in self.copies:
+            rem = c.total - c.done
+            sp = c.done / elapsed
+            e = 0 if rem <= 0 else (rem / sp if sp > 0 else None)
+            etas.append(e)
+            cp = c.done / c.total * 100 if c.total else 100
+            rows.append(f"  {c.label[:24]:<24} {cp:5.1f}%  {fmt_bytes(c.done)} of {fmt_bytes(c.total)}  "
+                        f"{fmt_bytes(sp)}/s  ETA {fmt_time(e)}")
+        # overall ETA is set by the slowest copy
+        eta = None if any(e is None for e in etas) else max(etas)
         if len(self.copies) == 1:
             c = self.copies[0]
-            name = c.current or ""
-            return f"{head}  | file {c.index}/{c.count} {name[-45:]}"
-        tail = "  ".join(f"{c.label[:12]} {c.done / c.total * 100 if c.total else 100:3.0f}%" for c in self.copies)
-        return f"{head}  | {tail}"
+            return [f"[{bar}] {pct * 100:5.1f}%  {fmt_bytes(done)} of {fmt_bytes(self.total)}  "
+                    f"{fmt_bytes(done / elapsed)}/s  ETA {fmt_time(eta)}  file {c.index}/{c.count}"]
+        return [f"[{bar}] {pct * 100:5.1f}%  ETA {fmt_time(eta)} (slowest copy)"] + rows
+
+    def _erase(self):
+        # move back to the first progress line and clear everything below it
+        if self._drawn > 1:
+            sys.stdout.write(f"\033[{self._drawn - 1}A")
+        if self._drawn:
+            sys.stdout.write("\r\033[J")
+        self._drawn = 0
 
     def draw(self):
         if not is_tty():
             return
         cols = term_cols()
         with self.lock:
-            sys.stdout.write("\r" + self.line()[:cols - 1].ljust(cols - 1))
+            self._erase()
+            rows = self.lines()
+            # cut each line short of the window width so nothing wraps
+            sys.stdout.write("\n".join(r[:max(cols - 2, 20)] for r in rows))
             sys.stdout.flush()
+            self._drawn = len(rows)
 
     def say(self, text):
-        """Print a line above the progress bar."""
+        """Print a line above the progress display."""
         with self.lock:
             if is_tty():
-                sys.stdout.write("\r" + " " * (term_cols() - 1) + "\r")
+                self._erase()
             print(text)
             sys.stdout.flush()
 
@@ -311,7 +331,7 @@ class Progress:
     def clear(self):
         if is_tty():
             with self.lock:
-                sys.stdout.write("\r" + " " * (term_cols() - 1) + "\r")
+                self._erase()
                 sys.stdout.flush()
 
 
