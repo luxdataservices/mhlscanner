@@ -20,7 +20,7 @@ Options:
 Exit code: 0 = everything matches, 1 = problems found, 2 = usage error.
 Needs the `xxhash` package (installed with ascmhl).
 
-Copyright (c) 2026 Lux Data Services. MIT License, see LICENSE.
+MIT License, see LICENSE.
 https://github.com/luxdataservices/mhlscanner
 """
 import argparse
