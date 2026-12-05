@@ -15,6 +15,8 @@ Options:
   --quick          Fast triage: compare size and modified date only, no hashing.
   --csv            Also save a CSV of every file's result.
   --no-clipboard   Don't copy the report summary to the clipboard.
+  --update         Check GitHub for a newer version now and install it.
+  --no-update-check  Skip the daily update check.
   --reports DIR    Where to save reports (default: ~/mhlcheck-reports).
 
 Exit code: 0 = everything matches, 1 = problems found, 2 = usage error.
@@ -33,6 +35,10 @@ import subprocess
 import sys
 import threading
 import time
+import py_compile
+import re
+import tempfile
+import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
@@ -41,7 +47,7 @@ try:
 except ImportError:
     sys.exit("xxhash not found. Run with the venv's python:  ~/ascmhl-env/bin/python mhlcheck.py ...")
 
-VERSION = "2.2"
+VERSION = "2.3"
 CHUNK = 16 * 1024 * 1024
 IGNORE_NAMES = {".DS_Store", "ascmhl", "Thumbs.db"}
 FILE_ALGOS = ["xxh64", "xxh128", "xxh3", "md5", "sha1", "c4"]  # preference order
@@ -604,6 +610,79 @@ def to_clipboard(text):
     return False
 
 
+# ---------------------------------------------------------------- self-update
+
+UPDATE_URL = os.environ.get(
+    "MHLCHECK_UPDATE_URL",
+    "https://raw.githubusercontent.com/luxdataservices/mhlscanner/main/mhlcheck.py")
+STAMP_FILE = os.path.expanduser("~/.mhlcheck_update_check")
+
+
+def version_tuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v))
+
+
+def check_for_update(force=False):
+    """Once a day (or when forced), offer to install a newer version from GitHub."""
+    if not force:
+        if not sys.stdin.isatty() or os.environ.get("MHLCHECK_NO_UPDATE"):
+            return
+        try:
+            if time.time() - os.path.getmtime(STAMP_FILE) < 86400:
+                return
+        except OSError:
+            pass
+    try:
+        with open(STAMP_FILE, "w") as f:
+            f.write(datetime.now().isoformat())
+    except OSError:
+        pass
+    try:
+        url = UPDATE_URL + (f"?t={int(time.time())}" if UPDATE_URL.startswith("http") else "")
+        with urllib.request.urlopen(url, timeout=2 if not force else 15) as r:
+            new_src = r.read().decode("utf-8")
+    except Exception as e:
+        if force:
+            print(f"Could not reach GitHub to check for updates: {e}")
+        return
+    m = re.search(r'^VERSION = "([^"]+)"', new_src, re.M)
+    if not m or version_tuple(m.group(1)) <= version_tuple(VERSION):
+        if force:
+            print(f"mhlcheck {VERSION} is the latest version.")
+        return
+    latest = m.group(1)
+    if not force:
+        try:
+            ans = input(f"mhlcheck {latest} is available (you have {VERSION}). Update now? [Y/n] ").strip().lower()
+        except EOFError:
+            return
+        if ans not in ("", "y", "yes"):
+            print("Skipped. Run  mhlcheck --update  any time.\n")
+            return
+    me = os.path.realpath(__file__)
+    try:
+        fd, tmp = tempfile.mkstemp(dir=os.path.dirname(me), suffix=".py")
+        with os.fdopen(fd, "w") as f:
+            f.write(new_src)
+        py_compile.compile(tmp, doraise=True)  # never install a broken download
+        os.chmod(tmp, os.stat(me).st_mode)
+        os.replace(tmp, me)
+    except Exception as e:
+        print(f"Update failed, keeping {VERSION}: {e}")
+        try:
+            os.remove(tmp)
+        except Exception:
+            pass
+        return
+    print(f"Updated to mhlcheck {latest}.\n")
+    args = [a for a in sys.argv[1:] if a != "--update"]
+    if not args:
+        sys.exit(0)
+    sys.stdout.flush()
+    os.environ["MHLCHECK_NO_UPDATE"] = "1"
+    os.execv(sys.executable, [sys.executable, me] + args)
+
+
 # ---------------------------------------------------------------- main
 
 def main():
@@ -614,8 +693,17 @@ def main():
     ap.add_argument("--csv", action="store_true")
     ap.add_argument("--no-clipboard", action="store_true")
     ap.add_argument("--reports", default="~/mhlcheck-reports")
+    ap.add_argument("--update", action="store_true")
+    ap.add_argument("--no-update-check", action="store_true")
     ap.add_argument("--version", action="version", version=f"mhlcheck {VERSION}")
+    if "--update" in sys.argv and len([x for x in sys.argv[1:] if not x.startswith("-")]) == 0:
+        check_for_update(force=True)
+        sys.exit(0)
     a = ap.parse_args()
+    if a.update:
+        check_for_update(force=True)
+    elif not a.no_update_check:
+        check_for_update()
 
     target = os.path.abspath(os.path.expanduser(a.path.rstrip("/") or "/"))
     if not os.path.exists(target):
