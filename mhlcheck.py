@@ -13,6 +13,8 @@ Options:
   --compare PATH   Also check another copy (backup drive) of the same PATH.
                    Repeat for more copies. Copies are read in parallel.
   --quick          Fast triage: compare size and modified date only, no hashing.
+  --xml            Only check XML files (sidecars, card metadata).
+  --only PATTERN   Only check files matching a pattern, e.g. "*.mxf". Repeatable.
   --csv            Also save a CSV of every file's result.
   --no-clipboard   Don't copy the report summary to the clipboard.
   --update         Check GitHub for a newer version now and install it.
@@ -27,6 +29,7 @@ https://github.com/luxdataservices/mhlscanner
 """
 import argparse
 import csv
+import fnmatch
 import hashlib
 import os
 import shutil
@@ -47,7 +50,7 @@ try:
 except ImportError:
     sys.exit("xxhash not found. Run with the venv's python:  ~/ascmhl-env/bin/python mhlcheck.py ...")
 
-VERSION = "2.4"
+VERSION = "2.5"
 CHUNK = 16 * 1024 * 1024
 IGNORE_NAMES = {".DS_Store", "ascmhl", "Thumbs.db"}
 FILE_ALGOS = ["xxh64", "xxh128", "xxh3", "md5", "sha1", "c4"]  # preference order
@@ -438,7 +441,14 @@ def check_copy(copy, quick, prog, multi):
     copy.elapsed = time.time() - t0
 
 
-def find_extras(copy, known_rels):
+def matches(rel, patterns):
+    if not patterns:
+        return True
+    name = os.path.basename(rel).lower()
+    return any(fnmatch.fnmatch(name, p.lower()) for p in patterns)
+
+
+def find_extras(copy, known_rels, patterns=None):
     if copy.target_is_file:
         return []
     extras = []
@@ -448,7 +458,7 @@ def find_extras(copy, known_rels):
             if fn in IGNORE_NAMES or fn.startswith("."):
                 continue
             rel = os.path.relpath(os.path.join(dirpath, fn), copy.root)
-            if rel not in known_rels:
+            if rel not in known_rels and matches(rel, patterns):
                 extras.append(rel)
     return extras
 
@@ -500,7 +510,7 @@ def copy_verdict(copy):
     return True, f"PASSED: {'the file matches' if n == 1 else f'all {n} files match'}{note}"
 
 
-def build_report(target, copies, hists, quick, started, elapsed, full):
+def build_report(target, copies, hists, quick, started, elapsed, full, patterns=None):
     L = []
     all_ok = all(copy_verdict(c)[0] for c in copies) and all(h.integrity == "OK" for h in hists)
     L.append("MHL VERIFICATION REPORT")
@@ -513,6 +523,8 @@ def build_report(target, copies, hists, quick, started, elapsed, full):
     speed = f" at {fmt_bytes(read / elapsed)}/s" if read and elapsed > 0 else ""
     L.append(f"Duration:  {fmt_time(elapsed)} for {fmt_bytes(total)}{speed}")
     L.append(f"Method:    {'Quick check (size and modified date only, no hashing)' if quick else 'Full hash verification against ASC MHL'}")
+    if patterns:
+        L.append(f"Files:     only {', '.join(patterns)}")
     L.append("")
 
     L.append("RESULT BY COPY")
@@ -678,6 +690,8 @@ def main():
     ap.add_argument("path")
     ap.add_argument("--compare", action="append", default=[], metavar="PATH")
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--xml", action="store_true")
+    ap.add_argument("--only", action="append", default=[], metavar="PATTERN")
     ap.add_argument("--csv", action="store_true")
     ap.add_argument("--no-clipboard", action="store_true")
     ap.add_argument("--reports", default="~/mhlcheck-reports")
@@ -703,6 +717,11 @@ def main():
 
     started = datetime.now().astimezone()
     jobs, hists, is_file = build_jobs(target)
+    patterns = list(a.only) + (["*.xml"] if a.xml else [])
+    if patterns:
+        jobs = [(rel, e) for rel, e in jobs if matches(rel, patterns)]
+        if not jobs:
+            sys.exit(f"No files matching {', '.join(patterns)} are listed in the MHL.")
 
     labels, copies = set(), []
     for root in [target] + others:
@@ -747,10 +766,10 @@ def main():
 
     known = {rel for rel, _ in jobs}
     for c in copies:
-        c.extras = find_extras(c, known)
+        c.extras = find_extras(c, known, patterns)
 
-    summary, all_ok = build_report(target, copies, hists, a.quick, started, elapsed, full=False)
-    full, _ = build_report(target, copies, hists, a.quick, started, elapsed, full=True)
+    summary, all_ok = build_report(target, copies, hists, a.quick, started, elapsed, full=False, patterns=patterns)
+    full, _ = build_report(target, copies, hists, a.quick, started, elapsed, full=True, patterns=patterns)
 
     print("\n" + summary)
 

@@ -25,6 +25,8 @@ mhlcheck "/Volumes/DRIVE/DAY/ROLL/.../clip.mxf"     # one file (finds the ascmhl
 mhlcheck "/Volumes/MAIN/DAY" --compare "/Volumes/BACKUP/DAY"   # also check a backup, read in parallel
 mhlcheck "/Volumes/MAIN/DAY" --quick                           # seconds: size and date only, no hashing
 mhlcheck "/Volumes/MAIN/DAY" --csv                             # also save a spreadsheet of every file
+mhlcheck "/Volumes/MAIN/DAY" --xml                             # only the XML sidecars/metadata (seconds)
+mhlcheck "/Volumes/MAIN/DAY" --only "*.mxf"                    # only files matching a pattern
 ```
 
 `--compare` can be repeated for more copies. Each copy is a separate drive, so they're read at the same time. The report shows which copy has a clean version of every flagged file.
