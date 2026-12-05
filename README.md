@@ -74,3 +74,13 @@ Exit code is `0` when everything passes and `1` when there are problems.
 - `.DS_Store`, `._*` and other dotfiles are ignored.
 - Press Ctrl-C to stop a run.
 - The reference tool's own check is `ascmhl-debug verify ROLL_FOLDER`, which is installed with `ascmhl`.
+
+## Credits
+
+- **ASC MHL** format by the American Society of Cinematographers' Motion Imaging Technology Council (MITC), Advanced Data Management Subcommittee.
+- **[ascmhl](https://github.com/ascmitc/mhl)**, the ASC MHL reference implementation (MIT License). The C4 ID encoding in `mhlcheck.py` is adapted from it; its notice is included in [LICENSE](LICENSE).
+- **[python-xxhash](https://github.com/ifduyue/python-xxhash)** (BSD 2-Clause), used for xxHash hashing. It's installed separately, not bundled.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

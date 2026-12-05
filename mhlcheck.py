@@ -19,6 +19,9 @@ Options:
 
 Exit code: 0 = everything matches, 1 = problems found, 2 = usage error.
 Needs the `xxhash` package (installed with ascmhl).
+
+Copyright (c) 2026 Lux Data Services. MIT License, see LICENSE.
+https://github.com/luxdataservices/mhlscanner
 """
 import argparse
 import csv
@@ -51,6 +54,9 @@ PROBLEMS = {MISMATCH, MISSING, READ_ERROR, SIZE_DIFF}
 # ---------------------------------------------------------------- hashing
 
 class C4Hasher:
+    # C4 ID (SMPTE ST 2114) encoding, adapted from the ASC MHL reference
+    # implementation (https://github.com/ascmitc/mhl), Copyright (c) 2020 ASC,
+    # MIT License. See LICENSE for the full notice.
     charset = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
     def __init__(self):
