@@ -47,7 +47,7 @@ try:
 except ImportError:
     sys.exit("xxhash not found. Run with the venv's python:  ~/ascmhl-env/bin/python mhlcheck.py ...")
 
-VERSION = "2.3"
+VERSION = "2.4"
 CHUNK = 16 * 1024 * 1024
 IGNORE_NAMES = {".DS_Store", "ascmhl", "Thumbs.db"}
 FILE_ALGOS = ["xxh64", "xxh128", "xxh3", "md5", "sha1", "c4"]  # preference order
@@ -615,7 +615,6 @@ def to_clipboard(text):
 UPDATE_URL = os.environ.get(
     "MHLCHECK_UPDATE_URL",
     "https://raw.githubusercontent.com/luxdataservices/mhlscanner/main/mhlcheck.py")
-STAMP_FILE = os.path.expanduser("~/.mhlcheck_update_check")
 
 
 def version_tuple(v):
@@ -623,20 +622,9 @@ def version_tuple(v):
 
 
 def check_for_update(force=False):
-    """Once a day (or when forced), offer to install a newer version from GitHub."""
-    if not force:
-        if not sys.stdin.isatty() or os.environ.get("MHLCHECK_NO_UPDATE"):
-            return
-        try:
-            if time.time() - os.path.getmtime(STAMP_FILE) < 86400:
-                return
-        except OSError:
-            pass
-    try:
-        with open(STAMP_FILE, "w") as f:
-            f.write(datetime.now().isoformat())
-    except OSError:
-        pass
+    """On every run (or when forced), offer to install a newer version from GitHub."""
+    if not force and (not sys.stdin.isatty() or os.environ.get("MHLCHECK_NO_UPDATE")):
+        return
     try:
         url = UPDATE_URL + (f"?t={int(time.time())}" if UPDATE_URL.startswith("http") else "")
         with urllib.request.urlopen(url, timeout=2 if not force else 15) as r:
@@ -657,7 +645,7 @@ def check_for_update(force=False):
         except EOFError:
             return
         if ans not in ("", "y", "yes"):
-            print("Skipped. Run  mhlcheck --update  any time.\n")
+            print("Skipped. Add --no-update-check to skip this prompt.\n")
             return
     me = os.path.realpath(__file__)
     try:
